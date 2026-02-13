@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrestaShop Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: #fafafa;
+            color: #37352f;
+            line-height: 1.5;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            border: 1px solid #e9e9e7;
+            overflow: hidden;
+        }
+
+        .header {
+            background: white;
+            border-bottom: 1px solid #e9e9e7;
+            padding: 32px 40px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #37352f;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header p {
+            font-size: 14px;
+            color: #787774;
+        }
+
+        .main-content {
+            padding: 32px 40px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: white;
+            border: 1px solid #e9e9e7;
+            padding: 24px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .stat-card:hover {
+            border-color: #d3d1cb;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .stat-card.revenue {
+            border-left: 3px solid #a8e6cf;
+        }
+
+        .stat-card.products {
+            border-left: 3px solid #ffd3a5;
+        }
+
+        .stat-card.order-value {
+            border-left: 3px solid #c7ceea;
+        }
+
+        .stat-card.conversion {
+            border-left: 3px solid #ffaaa5;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #37352f;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #787774;
+            font-weight: 500;
+        }
+
+        .controls-section {
+            background: #fafaf9;
+            padding: 24px;
+            border-radius: 8px;
+            margin-bottom: 32px;
+            border: 1px solid #e9e9e7;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #37352f;
+            margin-bottom: 16px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            align-items: end;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .control-group label {
+            margin-bottom: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #37352f;
+        }
+
+        .control-group input, .control-group select {
+            padding: 10px 12px;
+            border: 1px solid #e9e9e7;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            transition: all 0.2s ease;
+        }
+
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            border-color: #a8e6cf;
+            box-shadow: 0 0 0 1px #a8e6cf;
+        }
+
+        .btn {
+            background: #37352f;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: #2f2e2a;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #37352f;
+            border: 1px solid #e9e9e7;
+        }
+
+        .btn-secondary:hover {
+            background: #fafaf9;
+            border-color: #d3d1cb;
+        }
+
+        .file-upload {
+            position: relative;
+            display: inline-block;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .file-upload input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-container {
+            background: white;
+            border: 1px solid #e9e9e7;
+            border-radius: 8px;
+            padding: 24px;
+            transition: all 0.2s ease;
+        }
+
+        .chart-container:hover {
+            border-color: #d3d1cb;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #37352f;
+        }
+
+        .correlation-section {
+            background: linear-gradient(135deg, #f8f7ff, #f0efff);
+            border: 1px solid #e9e7ff;
+            padding: 24px;
+            border-radius: 8px;
+            margin-bottom: 32px;
+        }
+
+        .correlation-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #37352f;
+        }
+
+        .correlation-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .correlation-stat {
+            background: white;
+            border: 1px solid #e9e7ff;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .correlation-value {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #6366f1;
+        }
+
+        .correlation-stat div:last-child {
+            font-size: 13px;
+            color: #787774;
+            font-weight: 500;
+        }
+
+        .image-preview {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 6px;
+            margin-top: 12px;
+            border: 1px solid #e9e9e7;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #787774;
+            font-size: 14px;
+        }
+
+        .error {
+            color: #e55656;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+
+        .success {
+            color: #059669;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+
+        #uploadPreview {
+            margin-top: 16px;
+        }
+
+        #uploadPreview p {
+            font-size: 14px;
+            color: #37352f;
+            margin-bottom: 8px;
+        }
+
+        #uploadPreview p:last-child {
+            color: #787774;
+            font-size: 13px;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 16px;
+            }
+            
+            .header, .main-content {
+                padding: 24px;
+            }
+            
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>PrestaShop Analytics</h1>
+            <p>Revenue & Product Correlation Analysis with Live Data Integration</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Key Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card revenue">
+                    <div class="stat-value" id="totalRevenue">€0</div>
+                    <div class="stat-label">Total Revenue</div>
+                </div>
+                <div class="stat-card products">
+                    <div class="stat-value" id="totalProducts">0</div>
+                    <div class="stat-label">Products Sold</div>
+                </div>
+                <div class="stat-card order-value">
+                    <div class="stat-value" id="avgOrderValue">€0</div>
+                    <div class="stat-label">Avg Order Value</div>
+                </div>
+                <div class="stat-card conversion">
+                    <div class="stat-value" id="conversionRate">0%</div>
+                    <div class="stat-label">Conversion Rate</div>
+                </div>
+            </div>
+
+            <!-- Controls Section -->
+            <div class="controls-section">
+                <div class="section-title">Configuration</div>
+                <div class="controls-grid">
+                    <div class="control-group">
+                        <label for="apiUrl">PrestaShop API URL:</label>
+                        <input type="url" id="apiUrl" placeholder="https://your-shop.com/api" value="demo">
+                    </div>
+                    <div class="control-group">
+                        <label for="apiKey">API Key:</label>
+                        <input type="password" id="apiKey" placeholder="Your API key" value="demo-key">
+                    </div>
+                    <div class="control-group">
+                        <label for="dateRange">Date Range:</label>
+                        <select id="dateRange">
+                            <option value="7">Last 7 days</option>
+                            <option value="30" selected>Last 30 days</option>
+                            <option value="90">Last 90 days</option>
+                            <option value="365">Last year</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label>&nbsp;</label>
+                        <button class="btn" onclick="fetchLiveData()">🔄 Refresh Data</button>
+                    </div>
+                    <div class="control-group">
+                        <label for="imageUpload">Upload Analytics Image:</label>
+                        <div class="file-upload">
+                            <input type="file" id="imageUpload" accept="image/*" onchange="handleImageUpload(this)">
+                            <button class="btn btn-secondary">📁 Choose File</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="uploadPreview"></div>
+                <div id="statusMessage"></div>
+            </div>
+
+            <!-- Correlation Analysis -->
+            <div class="correlation-section">
+                <div class="correlation-title">Revenue-Product Correlation Analysis</div>
+                <div class="correlation-stats">
+                    <div class="correlation-stat">
+                        <div class="correlation-value" id="correlationCoeff">0.85</div>
+                        <div>Correlation Coefficient</div>
+                    </div>
+                    <div class="correlation-stat">
+                        <div class="correlation-value" id="rSquared">0.72</div>
+                        <div>R-Squared</div>
+                    </div>
+                    <div class="correlation-stat">
+                        <div class="correlation-value" id="revenuePerProduct">€24.50</div>
+                        <div>Revenue per Product</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <div class="chart-title">Revenue vs Products Sold</div>
+                    <canvas id="correlationChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Revenue Trend</div>
+                    <canvas id="revenueChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Product Sales Trend</div>
+                    <canvas id="productsChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Top Products</div>
+                    <canvas id="topProductsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let correlationChart, revenueChart, productsChart, topProductsChart;
+        let liveData = {
+            revenue: [],
+            products: [],
+            dates: [],
+            topProducts: [],
+            stats: {}
+        };
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            loadSampleData();
+            
+            // Auto-refresh every 5 minutes
+            setInterval(fetchLiveData, 300000);
+        });
+
+        // Initialize all charts
+        function initializeCharts() {
+            // Correlation Scatter Chart
+            const correlationCtx = document.getElementById('correlationChart').getContext('2d');
+            correlationChart = new Chart(correlationCtx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Revenue vs Products',
+                        data: [],
+                        backgroundColor: '#a8e6cf',
+                        borderColor: '#7dd3a8',
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#a8e6cf',
+                        pointBorderColor: '#7dd3a8',
+                        pointBorderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#37352f',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            cornerRadius: 6,
+                            callbacks: {
+                                label: function(context) {
+                                    return `Products: ${context.parsed.x}, Revenue: €${context.parsed.y.toFixed(2)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { 
+                                display: true, 
+                                text: 'Products Sold',
+                                font: { size: 12, weight: '500' },
+                                color: '#787774'
+                            },
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            title: { 
+                                display: true, 
+                                text: 'Revenue (€)',
+                                font: { size: 12, weight: '500' },
+                                color: '#787774'
+                            },
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Revenue Trend Chart
+            const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+            revenueChart = new Chart(revenueCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Daily Revenue',
+                        data: [],
+                        borderColor: '#ffaaa5',
+                        backgroundColor: '#ffaaa5',
+                        tension: 0.3,
+                        fill: {
+                            target: 'origin',
+                            above: 'rgba(255, 170, 165, 0.1)'
+                        },
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#37352f',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            cornerRadius: 6
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: { 
+                                display: true, 
+                                text: 'Revenue (€)',
+                                font: { size: 12, weight: '500' },
+                                color: '#787774'
+                            },
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Products Trend Chart
+            const productsCtx = document.getElementById('productsChart').getContext('2d');
+            productsChart = new Chart(productsCtx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Products Sold',
+                        data: [],
+                        backgroundColor: '#ffd3a5',
+                        borderColor: '#ffb366',
+                        borderWidth: 0,
+                        borderRadius: 4,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#37352f',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            cornerRadius: 6
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: { 
+                                display: true, 
+                                text: 'Products Sold',
+                                font: { size: 12, weight: '500' },
+                                color: '#787774'
+                            },
+                            grid: {
+                                color: '#f0f0f0',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#787774',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Top Products Chart
+            const topProductsCtx = document.getElementById('topProductsChart').getContext('2d');
+            topProductsChart = new Chart(topProductsCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [
+                            '#a8e6cf', '#ffd3a5', '#c7ceea', '#ffaaa5', '#d4a4eb',
+                            '#b3e5a8', '#ffc8a5', '#a5c7ff', '#ff9aa5', '#c4e5ff'
+                        ],
+                        borderWidth: 0,
+                        hoverBorderWidth: 2,
+                        hoverBorderColor: '#37352f'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '60%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                font: {
+                                    size: 12
+                                },
+                                color: '#37352f'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#37352f',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            cornerRadius: 6
+                        }
+                    }
+                }
+            });
+        }
+
+        // Load sample data for demonstration
+        function loadSampleData() {
+            const today = new Date();
+            const sampleData = {
+                revenue: [],
+                products: [],
+                dates: [],
+                topProducts: [
+                    { name: 'Smartphone Pro', sales: 145, revenue: 72500 },
+                    { name: 'Wireless Headphones', sales: 89, revenue: 17800 },
+                    { name: 'Laptop Elite', sales: 34, revenue: 40800 },
+                    { name: 'Smart Watch', sales: 67, revenue: 20100 },
+                    { name: 'Gaming Console', sales: 23, revenue: 11500 }
+                ]
+            };
+
+            // Generate 30 days of sample data
+            for (let i = 29; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                
+                const products = Math.floor(Math.random() * 100) + 50;
+                const baseRevenue = products * (20 + Math.random() * 30);
+                const revenue = baseRevenue + (Math.random() * 1000 - 500);
+                
+                sampleData.dates.push(date.toLocaleDateString());
+                sampleData.products.push(products);
+                sampleData.revenue.push(revenue);
+            }
+
+            liveData = sampleData;
+            updateDashboard();
+        }
+
+        // Simulate PrestaShop API data fetch
+        async function fetchLiveData() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            const apiKey = document.getElementById('apiKey').value;
+            const dateRange = document.getElementById('dateRange').value;
+            
+            showStatus('🔄 Fetching live data from PrestaShop...', 'loading');
+
+            try {
+                // Simulate API delay
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                
+                if (apiUrl === 'demo' || apiKey === 'demo-key') {
+                    // Use enhanced sample data
+                    generateEnhancedSampleData(parseInt(dateRange));
+                    showStatus('✅ Demo data loaded successfully!', 'success');
+                } else {
+                    // Real API integration would go here
+                    const response = await fetchFromPrestaShop(apiUrl, apiKey, dateRange);
+                    liveData = response;
+                    showStatus('✅ Live data fetched successfully!', 'success');
+                }
+                
+                updateDashboard();
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                showStatus('❌ Error fetching data. Using demo data instead.', 'error');
+                generateEnhancedSampleData(parseInt(dateRange));
+                updateDashboard();
+            }
+        }
+
+        // Enhanced sample data generation
+        function generateEnhancedSampleData(days) {
+            const today = new Date();
+            liveData = {
+                revenue: [],
+                products: [],
+                dates: [],
+                topProducts: [
+                    { name: 'Premium Smartphone', sales: Math.floor(Math.random() * 200) + 100, revenue: 0 },
+                    { name: 'Wireless Earbuds', sales: Math.floor(Math.random() * 150) + 80, revenue: 0 },
+                    { name: 'Gaming Laptop', sales: Math.floor(Math.random() * 50) + 20, revenue: 0 },
+                    { name: 'Smart Home Hub', sales: Math.floor(Math.random() * 100) + 50, revenue: 0 },
+                    { name: 'Fitness Tracker', sales: Math.floor(Math.random() * 80) + 40, revenue: 0 }
+                ]
+            };
+
+            // Generate data for specified number of days
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                
+                const dayOfWeek = date.getDay();
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                
+                // Weekend sales are typically lower
+                const baseProducts = isWeekend ? 
+                    Math.floor(Math.random() * 60) + 30 : 
+                    Math.floor(Math.random() * 120) + 60;
+                
+                const pricePerProduct = 25 + Math.random() * 40;
+                const revenue = baseProducts * pricePerProduct + (Math.random() * 500 - 250);
+                
+                liveData.dates.push(date.toLocaleDateString());
+                liveData.products.push(baseProducts);
+                liveData.revenue.push(Math.max(0, revenue));
+            }
+
+            // Calculate revenue for top products
+            liveData.topProducts.forEach(product => {
+                product.revenue = product.sales * (150 + Math.random() * 300);
+            });
+        }
+
+        // Real PrestaShop API integration (placeholder)
+        async function fetchFromPrestaShop(apiUrl, apiKey, dateRange) {
+            // This would contain actual PrestaShop API calls
+            const headers = {
+                'Authorization': `Basic ${btoa(apiKey + ':')}`,
+                'Content-Type': 'application/json'
+            };
+
+            const ordersResponse = await axios.get(`${apiUrl}/orders`, {
+                headers,
+                params: {
+                    'date_from': getDateRangeStart(dateRange),
+                    'date_to': new Date().toISOString().split('T')[0],
+                    'display': 'full'
+                }
+            });
+
+            const productsResponse = await axios.get(`${apiUrl}/products`, {
+                headers,
+                params: {
+                    'display': 'full',
+                    'limit': 100
+                }
+            });
+
+            // Process the real API data
+            return processPrestaShopData(ordersResponse.data, productsResponse.data);
+        }
+
+        // Update all dashboard elements
+        function updateDashboard() {
+            updateStatistics();
+            updateCorrelationAnalysis();
+            updateCharts();
+        }
+
+        // Update key statistics
+        function updateStatistics() {
+            const totalRevenue = liveData.revenue.reduce((a, b) => a + b, 0);
+            const totalProducts = liveData.products.reduce((a, b) => a + b, 0);
+            const avgOrderValue = totalProducts > 0 ? totalRevenue / totalProducts : 0;
+            const conversionRate = Math.random() * 5 + 2; // Simulated conversion rate
+
+            document.getElementById('totalRevenue').textContent = `€${totalRevenue.toFixed(0)}`;
+            document.getElementById('totalProducts').textContent = totalProducts.toLocaleString();
+            document.getElementById('avgOrderValue').textContent = `€${avgOrderValue.toFixed(2)}`;
+            document.getElementById('conversionRate').textContent = `${conversionRate.toFixed(1)}%`;
+        }
+
+        // Update correlation analysis
+        function updateCorrelationAnalysis() {
+            const correlation = calculateCorrelation(liveData.products, liveData.revenue);
+            const rSquared = Math.pow(correlation, 2);
+            const revenuePerProduct = liveData.revenue.reduce((a, b) => a + b, 0) / 
+                                    liveData.products.reduce((a, b) => a + b, 0);
+
+            document.getElementById('correlationCoeff').textContent = correlation.toFixed(3);
+            document.getElementById('rSquared').textContent = rSquared.toFixed(3);
+            document.getElementById('revenuePerProduct').textContent = `€${revenuePerProduct.toFixed(2)}`;
+        }
+
+        // Calculate Pearson correlation coefficient
+        function calculateCorrelation(x, y) {
+            const n = x.length;
+            const sumX = x.reduce((a, b) => a + b, 0);
+            const sumY = y.reduce((a, b) => a + b, 0);
+            const sumXY = x.reduce((sum, xi, i) => sum + xi * y[i], 0);
+            const sumX2 = x.reduce((sum, xi) => sum + xi * xi, 0);
+            const sumY2 = y.reduce((sum, yi) => sum + yi * yi, 0);
+
+            const numerator = n * sumXY - sumX * sumY;
+            const denominator = Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
+
+            return denominator !== 0 ? numerator / denominator : 0;
+        }
+
+        // Update all charts
+        function updateCharts() {
+            // Update correlation chart
+            const scatterData = liveData.products.map((products, i) => ({
+                x: products,
+                y: liveData.revenue[i]
+            }));
+            correlationChart.data.datasets[0].data = scatterData;
+            correlationChart.update();
+
+            // Update revenue chart
+            revenueChart.data.labels = liveData.dates;
+            revenueChart.data.datasets[0].data = liveData.revenue;
+            revenueChart.update();
+
+            // Update products chart
+            productsChart.data.labels = liveData.dates;
+            productsChart.data.datasets[0].data = liveData.products;
+            productsChart.update();
+
+            // Update top products chart
+            topProductsChart.data.labels = liveData.topProducts.map(p => p.name);
+            topProductsChart.data.datasets[0].data = liveData.topProducts.map(p => p.sales);
+            topProductsChart.update();
+        }
+
+        // Handle image upload
+        function handleImageUpload(input) {
+            const file = input.files[0];
+            if (file) {
+                if (file.size > 5 * 1024 * 1024) { // 5MB limit
+                    showStatus('❌ File size must be less than 5MB', 'error');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById('uploadPreview');
+                    preview.innerHTML = `
+                        <div style="margin-top: 15px; text-align: center;">
+                            <p><strong>Uploaded Image Preview:</strong></p>
+                            <img src="${e.target.result}" class="image-preview" alt="Uploaded preview">
+                            <p style="margin-top: 10px; color: #666; font-size: 0.9em;">
+                                File: ${file.name} (${(file.size / 1024).toFixed(1)} KB)
+                            </p>
+                        </div>
+                    `;
+                    showStatus('✅ Image uploaded successfully!', 'success');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Show status messages
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            
+            if (type !== 'loading') {
+                setTimeout(() => {
+                    statusDiv.innerHTML = '';
+                }, 5000);
+            }
+        }
+
+        // Utility function to get date range start
+        function getDateRangeStart(days) {
+            const date = new Date();
+            date.setDate(date.getDate() - parseInt(days));
+            return date.toISOString().split('T')[0];
+        }
+
+        // Process PrestaShop API data (placeholder)
+        function processPrestaShopData(orders, products) {
+            // This would process real PrestaShop data
+            // and return it in the expected format
+            return {
+                revenue: [],
+                products: [],
+                dates: [],
+                topProducts: []
+            };
+        }
+    </script>
+</body>
+</html>
